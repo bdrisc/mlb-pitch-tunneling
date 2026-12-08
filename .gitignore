@@ -1,0 +1,18 @@
+# Local datasets and unreviewed deployment candidates
+/data/
+/site_candidate/
+/export_all/
+/export_150/
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+*.json.gz
+*.csv.gz
+*.batters.json
+*.audit.json
+.env
+.env.*
+.venv*/
+__pycache__/
+*.pyc
