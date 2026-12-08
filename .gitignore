@@ -1,18 +1,30 @@
-# Local datasets and unreviewed deployment candidates
+# Never commit local or unreleased data.
 /data/
-/site_candidate/
+/site_candidate*/
 /export_all/
 /export_150/
+/assets/
+/sample.csv
 *.sqlite
 *.sqlite3
 *.sqlite-wal
 *.sqlite-shm
+*.sqlite3-wal
+*.sqlite3-shm
 *.json.gz
 *.csv.gz
 *.batters.json
 *.audit.json
+*research_report.json
+*release_report.json
+*storage_report.json
+*model_checkpoint.json
+leaderboards.csv
+leaderboards.json
+pitcher_tunneling_summary*.json
 .env
 .env.*
 .venv*/
+.phase7venv/
 __pycache__/
 *.pyc
