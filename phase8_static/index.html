@@ -181,7 +181,7 @@ let w=C.clientWidth,h=C.clientHeight,dpr=Math.min(devicePixelRatio||1,2);if(C.wi
 updateTimeline();$('viewHud').textContent=$('view').selectedOptions[0].textContent;$('timeHud').textContent=`${Math.round(clock*1000)} / ${Math.round(total*1000)} ms`;$('fovLabel').textContent=$('fov').value+'°';}
 C.addEventListener('pointerdown',e=>{transition=null;drag={x:e.clientX,y:e.clientY,shift:e.shiftKey};C.setPointerCapture(e.pointerId)});C.addEventListener('pointerup',()=>drag=null);C.addEventListener('pointercancel',()=>drag=null);C.addEventListener('pointermove',e=>{if(!drag)return;let dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;let {right,u}=getBasis();if(drag.shift||e.shiftKey){let base=currentPreset();let d=add(mul(right,-dx*.025),mul(u,dy*.025));let nextEye=add(camState.eye,d),nextTarget=add(camState.target,d);let ex=clamp(nextEye[0],base.eye[0]-3,base.eye[0]+3),ey=clamp(nextEye[1],base.eye[1]-2.5,base.eye[1]+2.5),ez=clamp(nextEye[2],base.eye[2]-1.5,base.eye[2]+1.5);let tx=clamp(nextTarget[0],base.target[0]-3,base.target[0]+3),ty=clamp(nextTarget[1],base.target[1]-2.5,base.target[1]+2.5),tz=clamp(nextTarget[2],base.target[2]-1.5,base.target[2]+1.5);camState.eye=[ex,ey,ez];camState.target=[tx,ty,tz];draw()}});C.addEventListener('wheel',e=>{e.preventDefault();transition=null;camState.fov=clamp(camState.fov+Math.sign(e.deltaY)*2,20,95);$('fov').value=camState.fov;draw()},{passive:false});window.addEventListener('resize',()=>draw());
 
-$('mode').onchange=()=>{let d=$('decision');if($('mode').value==='time'){d.min=80;d.max=250;d.step=5;d.value=150}else{d.min=10;d.max=40;d.step=.1;d.value=23.8}updateDecision()};function updateDecision(){$('decisionLabel').textContent=$('decision').value+($('mode').value==='time'?' ms':' ft');if($('align').value==='decision')refresh();else{pairs();resetPauseHistory();for(let m of autoPauseEvents())if(m.time<=clock+1e-9)pauseConsumed.add(m.key);draw()}}$('decision').oninput=updateDecision;$('view').onchange=()=>setCamera(false);$('fov').oninput=()=>{transition=null;camState.fov=Number($('fov').value);draw()};$('eyeHeight').oninput=()=>{if(['rh','lh'].includes($('view').value))setCamera(false);else draw()};for(let id of ['trail','markers','ballStyle','players','zone','ballScale','trailWidth'])$(id).oninput=draw;$('resetCam').onclick=()=>setCamera(false);$('fullscreen').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen();else $('stage').requestFullscreen?.()};document.addEventListener('fullscreenchange',()=>draw());document.addEventListener('keydown',e=>{if(['INPUT','SELECT','BUTTON','TEXTAREA'].includes(document.activeElement?.tagName)&&!document.fullscreenElement)return;if(e.code==='Space'){e.preventDefault();$('play').click()}else if(e.key.toLowerCase()==='r')$('reset').click();else if(e.key.toLowerCase()==='f')$('freeze').click()});
+$('mode').onchange=()=>{let d=$('decision');if($('mode').value==='time'){d.min=80;d.max=250;d.step=5;d.value=150}else{d.min=10;d.max=40;d.step=.1;d.value=23.8}updateDecision()};function updateDecision(){$('decisionLabel').textContent=$('decision').value+($('mode').value==='time'?' ms':' ft');if($('align').value==='decision')refresh();else{pairs();resetPauseHistory();for(let m of autoPauseEvents())if(m.time<=clock+1e-9)pauseConsumed.add(m.key);draw()}}$('decision').oninput=updateDecision;$('view').onchange=()=>setCamera(false);$('fov').oninput=()=>{transition=null;camState.fov=Number($('fov').value);draw()};$('eyeHeight').oninput=()=>{if(['rh','lh'].includes($('view').value))setCamera(false);else draw()};for(let id of ['trail','markers','ballStyle','players','zone','ballScale','trailWidth'])$(id).oninput=draw;$('resetCam').onclick=()=>setCamera(false);$('fullscreen').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen();else $('stage').requestFullscreen?.()};document.addEventListener('fullscreenchange',()=>draw());document.addEventListener('keydown',e=>{if(['INPUT','SELECT','BUTTON','TEXTAREA','SUMMARY','A'].includes(document.activeElement?.tagName)||document.activeElement?.isContentEditable)return;if(e.code==='Space'){e.preventDefault();$('play').click()}else if(e.key.toLowerCase()==='r')$('reset').click();else if(e.key.toLowerCase()==='f')$('freeze').click()});
 // Phase 5: only bounded per-pitcher queries; stable Statcast identity for every replay.
 let paOptions=[],pitcherOptions=[],tray=[],requestVersion=0,screenMode='pa',rawCount=0,currentRows=[],arsenalRows=[];
 const MAX_COMPARE=12;
@@ -277,4 +277,77 @@ $('perceptualPanel').addEventListener('toggle',refreshPerceptual);$('perceptualP
 const basePairs=pairs;pairs=function(){basePairs();refreshPerceptual();};
 bindPlayback();setCamera(false);requestAnimationFrame(tick);startExplorer().catch(e=>notice('Startup failed: '+e.message));
 
-</script></body></html>
+</script><style id="fullscreen-studio-style">
+/* Fullscreen replay studio: preserve the real controls and full canvas width. */
+#studio-sidebar-toggle{display:none}
+.workspaceLayout:fullscreen{display:block!important;position:relative;box-sizing:border-box;width:100%;height:100%;padding:8px;overflow:hidden;background:var(--studio-bg,#0c151e);--studio-sidebar-width:210px}
+.workspaceLayout:fullscreen .workspace{display:grid!important;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto auto;gap:6px;height:100%;min-height:0;min-width:0}
+.workspaceLayout:fullscreen #stage{width:100%!important;max-width:none!important;height:100%;min-height:0;margin:0!important}
+.workspaceLayout:fullscreen #stage canvas{display:block;width:100%!important;height:100%!important;max-height:none!important;aspect-ratio:auto!important}
+.workspaceLayout:fullscreen .sidebar{position:absolute;left:16px;top:16px;z-index:5;display:flex;flex-direction:column;width:var(--studio-sidebar-width);max-height:max(0px,calc(var(--studio-stage-height,55vh) - 16px));overflow:auto;overscroll-behavior:contain;gap:5px;padding:0 3px 3px 0}
+.workspaceLayout:fullscreen .sidebar .panel,.workspaceLayout:fullscreen .sidebar .viewerBar{box-shadow:0 3px 12px #0005}
+.workspaceLayout:fullscreen .sidebar .filters,.workspaceLayout:fullscreen .sidebar .viewerBar{padding:6px;gap:4px}
+.workspaceLayout:fullscreen .sidebar select,.workspaceLayout:fullscreen .sidebar button{min-height:27px;padding:4px 6px}
+.workspaceLayout:fullscreen #overlay{left:calc(var(--studio-sidebar-width) + 18px)}
+.workspaceLayout:fullscreen .sceneTip{left:calc(var(--studio-sidebar-width) + 18px)}
+.workspaceLayout:fullscreen.studio-sidebar-closed .sidebar{display:none!important}
+.workspaceLayout:fullscreen.studio-sidebar-closed #overlay,.workspaceLayout:fullscreen.studio-sidebar-closed .sceneTip{left:8px}
+.workspaceLayout:fullscreen #studio-sidebar-toggle{display:inline-block}
+.workspaceLayout:fullscreen .replayPanel{margin:0;padding:5px 8px;min-width:0}
+.workspaceLayout:fullscreen .transport{gap:6px}
+.workspaceLayout:fullscreen .transport button{min-height:28px;padding:4px 8px}
+.workspaceLayout:fullscreen .timelineDetails{max-height:17vh;overflow:auto;overscroll-behavior:contain}
+.studio-dock{display:contents}
+.workspaceLayout:fullscreen .studio-dock{display:flex;flex-direction:column;gap:6px;min-height:0;min-width:0;max-height:36vh;overflow:auto;overscroll-behavior:contain}
+.workspaceLayout:fullscreen .grid{grid-template-columns:minmax(250px,1fr) minmax(0,1.65fr);gap:6px;flex:none}
+.blindMode .workspaceLayout:fullscreen .grid{grid-template-columns:1fr}
+.workspaceLayout:fullscreen .grid>section{min-width:0;padding:7px}
+.workspaceLayout:fullscreen #pitches{max-height:clamp(64px,17vh,180px);overflow:auto}
+.workspaceLayout:fullscreen .grid .scroll{max-height:clamp(64px,17vh,180px);overflow:auto}
+.workspaceLayout:fullscreen .grid td,.workspaceLayout:fullscreen .grid th{padding:3px 5px}
+.workspaceLayout:fullscreen .advanced{margin:0}
+@media(max-width:850px){
+ .workspaceLayout:fullscreen{--studio-sidebar-width:min(210px,43vw);padding:5px}
+ .workspaceLayout:fullscreen .sidebar{left:10px;top:10px}
+ .workspaceLayout:fullscreen .grid{grid-template-columns:minmax(0,1fr)}
+ .workspaceLayout:fullscreen .studio-dock{max-height:42vh}
+ .workspaceLayout:fullscreen .timeReadout{margin-left:0}
+}
+</style>
+<script id="fullscreen-studio-script">
+/* Keep one set of real controls and never reset the replay on fullscreen changes. */
+(()=>{
+ const root=document.querySelector('.workspaceLayout'),workspace=root?.querySelector('.workspace');
+ const stage=document.getElementById('stage'),replay=workspace?.querySelector('.replayPanel'),fullscreen=document.getElementById('fullscreen'),sidebar=root?.querySelector('.sidebar');
+ if(!root||!workspace||!stage||!replay||!fullscreen||!sidebar)return;
+ root.style.setProperty('--studio-bg',getComputedStyle(document.body).backgroundColor);
+ sidebar.id='studio-sidebar';
+ const toggle=document.createElement('button');
+ toggle.type='button';toggle.id='studio-sidebar-toggle';toggle.textContent='Hide filters';toggle.setAttribute('aria-controls',sidebar.id);toggle.setAttribute('aria-expanded','true');
+ fullscreen.insertAdjacentElement('afterend',toggle);
+ const dock=document.createElement('div');dock.className='studio-dock';dock.setAttribute('aria-label','Pitch selection and analysis');
+ // Move only existing analysis panels once; display:contents preserves normal layout.
+ for(const el of Array.from(workspace.children))if(el!==stage&&el!==replay)dock.append(el);
+ workspace.append(dock);
+ const isFull=()=>document.fullscreenElement===root;
+ function sidebarState(closed){root.classList.toggle('studio-sidebar-closed',closed);toggle.textContent=closed?'Show filters':'Hide filters';toggle.setAttribute('aria-expanded',String(!closed));}
+ toggle.onclick=()=>sidebarState(!root.classList.contains('studio-sidebar-closed'));
+ let pending=0;
+ function resizeStudio(){if(pending)return;pending=requestAnimationFrame(()=>{pending=0;root.style.setProperty('--studio-stage-height',stage.clientHeight+'px');draw();});}
+ fullscreen.onclick=async()=>{
+  try{
+   if(isFull())await document.exitFullscreen();
+   else if(root.requestFullscreen){sidebarState(window.innerWidth<=650);await root.requestFullscreen();}
+   else notice('Fullscreen is not supported by this browser.');
+  }catch(e){notice('Unable to enter or exit fullscreen: '+e.message);}
+ };
+ document.addEventListener('fullscreenchange',()=>{
+  fullscreen.title=isFull()?'Exit full screen':'Full screen';
+  fullscreen.setAttribute('aria-label',fullscreen.title);
+  if(!isFull())sidebarState(false);
+  resizeStudio();
+ });
+ if(typeof ResizeObserver==='function')new ResizeObserver(resizeStudio).observe(stage);
+})();
+</script>
+</body></html>
