@@ -1,0 +1,52 @@
+name: Publish validated standalone visualizer
+on:
+  workflow_dispatch:
+    inputs:
+      confirmation:
+        description: "Type PUBLISH_FULL_2025_2026 only after confirming redistribution permission"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+concurrency:
+  group: standalone-pages
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    if: github.ref == 'refs/heads/main' && inputs.confirmation == 'PUBLISH_FULL_2025_2026'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Retrieve immutable private release
+        env:
+          GH_TOKEN: ${{ secrets.TUNNELING_RELEASE_READER }}
+        run: |
+          set -euo pipefail
+          test -n "$GH_TOKEN"
+          gh release download standalone-full-20261208-v1 --repo bdrisc/mlb-tunneling-release-artifacts --pattern mlb-tunneling-standalone-full-v1.zip --output "$RUNNER_TEMP/standalone.zip"
+      - name: Verify and extract only the accepted site
+        run: python3 scripts/verify_pages_release.py "$RUNNER_TEMP/standalone.zip" "$RUNNER_TEMP/standalone-site"
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ runner.temp }}/standalone-site
+          retention-days: 1
+  deploy:
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy verified static site
+        id: deployment
+        uses: actions/deploy-pages@v4
