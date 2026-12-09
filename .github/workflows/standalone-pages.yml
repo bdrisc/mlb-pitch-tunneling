@@ -1,0 +1,162 @@
+name: Standalone tunneling Pages release
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Publish full-league replay assets publicly after validation (otherwise validate only)'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: standalone-tunneling-pages
+  cancel-in-progress: false
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Download exact private release asset
+        env:
+          GH_TOKEN: ${{ secrets.TUNNELING_RELEASE_READ_TOKEN }}
+        run: |
+          test -n "$GH_TOKEN" || { echo 'Missing TUNNELING_RELEASE_READ_TOKEN'; exit 1; }
+          gh release download standalone-full-20261208-v1 --repo bdrisc/mlb-tunneling-release-artifacts --pattern mlb-tunneling-standalone-full-v1.zip --dir .
+      - name: Verify frozen archive and every shard
+        run: |
+          python - <<'PY'
+          import collections, gzip, hashlib, json, pathlib, stat, zipfile
+          zpath = pathlib.Path('mlb-tunneling-standalone-full-v1.zip')
+          def sha(b): return hashlib.sha256(b).hexdigest()
+          assert zpath.stat().st_size == 209009116
+          assert sha(zpath.read_bytes()) == '3be212d4f21a2da9a939190b52bbf0127388dc4858925d974267fb45d9ce857f'
+          fixed = {
+              '.nojekyll': 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
+              'assets/batter_names.json': 'a92afad94161e34fb1cb76f26ede5cea5763bbd1bbf101355c467d11b99cbd25',
+              'assets/leaderboard_report.json': '681e77a00d8001d237425d8b79dd501987c4962d557f298d9c28f0f3a617003c',
+              'assets/leaderboards.json.gz': '526251ba070bfe9b1d525f908b62c95938d6113048ba94ab609991025f049441',
+              'assets/manifest.json': '30ae7dd66778ecf12e877f0347622d238bf2d4b13dce24ace775e9b56eac73d8',
+              'assets/pitcher_tunneling_summary.json': 'c5e60b15f050cbf9e816676e07cd13c9344c49314f4dffe16b3019f2faf391a7',
+              'index.html': 'a9c6289426fbd62c6bfcf21e0c5b124419cd67c13c254d9604b2db46fe699b30',
+              'leaderboards.html': '28656ca304bf1bd61d9a3c0bd556f7c0331dec436753cc9899e876ea3e586319',
+              'static_api.js': 'cc78838873e8f0e6645d2fd4fc0ba2ce8817a80f4bc20140fbac5c3ec2b62260'
+          }
+          site = pathlib.Path('site')
+          with zipfile.ZipFile(zpath) as z:
+              members = [i for i in z.infolist() if not i.is_dir()]
+              assert len(members) == 1750
+              assert sum(i.file_size for i in members) == 208757332
+              assert all(not stat.S_ISLNK(i.external_attr >> 16) for i in members)
+              names = [i.filename for i in members]
+              assert len(set(names)) == len(names)
+              roots = [n[:-len('assets/manifest.json')] for n in names if n.endswith('assets/manifest.json')]
+              assert len(roots) == 1
+              prefix = roots[0]
+              assert all(n.startswith(prefix) for n in names)
+              entries = {n[len(prefix):]: n for n in names}
+              for name, digest in fixed.items():
+                  assert sha(z.read(entries[name])) == digest, name
+              m = json.loads(z.read(entries['assets/manifest.json']))
+              s = json.loads(z.read(entries['assets/pitcher_tunneling_summary.json']))
+              assert m['schema'] == 'tunneling-export-1' and m['status'] == 'PASS'
+              assert len(m['files']) == 1741
+              assert m['leaderboards']['gzip_sha256'] == fixed['assets/leaderboards.json.gz']
+              assert m['leaderboards']['summary_sha256'] == fixed['assets/pitcher_tunneling_summary.json']
+              expected = set(fixed)
+              counts = collections.Counter()
+              pairs = collections.Counter()
+              keys = set()
+              missing = []
+              for i, f in enumerate(m['files'], 1):
+                  y, p = int(f['season']), int(f['pitcher'])
+                  assert y in (2025, 2026) and p > 0 and (y,p) not in keys
+                  keys.add((y,p))
+                  name = f'assets/pitches/{y}/{p}.json.gz'
+                  expected.add(name)
+                  b = z.read(entries[name])
+                  assert len(b) == f['gzip_bytes'] and sha(b) == f['gzip_sha256'], name
+                  d = json.loads(gzip.decompress(b))
+                  assert d['schema'] == m['schema'] and len(d['rows']) == f['rows']
+                  fields, rows = d['fields'], d['rows']
+                  pi, yi, bi, gi, ai, ni, ti, di = [fields.index(k) for k in ('pitcher','game_year','batter','game_pk','at_bat_number','pitch_number','pitch_type','description')]
+                  assert all(len(r) == len(fields) and int(r[pi]) == p and int(r[yi]) == y for r in rows), name
+                  def actual(r): return r[ti] not in ('','UN',None) and r[di] not in ('automatic_ball','automatic_strike','intent_ball','pitchout')
+                  n = sum(a[gi]==b[gi] and a[ai]==b[ai] and a[bi]==b[bi] and bool(b[bi]) and int(b[ni])==int(a[ni])+1 and actual(a) and actual(b) for a,b in zip(rows,rows[1:]))
+                  record = s['seasons'].get(str(y),{}).get(str(p))
+                  assert n == (record['pairs'] if record else 0), name
+                  if record is None: missing.append((y,p))
+                  counts[y] += len(rows)
+                  pairs[y] += n
+                  if i % 400 == 0: print('Verified',i,'shards',flush=True)
+              assert set(entries) == expected
+              assert len({p for y,p in keys}) == 1130
+              assert counts == {2025:709909,2026:714114}
+              assert pairs == {2025:526628,2026:530022}
+              assert sorted(missing) == [(2025,641658)]
+              assert {(int(y),int(p)) for y,rs in s['seasons'].items() for p in rs} == keys-set(missing)
+              assert len(json.loads(z.read(entries['assets/batter_names.json']))) == 802
+              for name in sorted(expected):
+                  dest = site / name
+                  dest.parent.mkdir(parents=True, exist_ok=True)
+                  dest.write_bytes(z.read(entries[name]))
+          print(json.dumps({'status':'PASS','shards':1741,'pitchers':1130,'pitches':sum(counts.values()),'pairs':sum(pairs.values()),'scope':'full frozen archive validation'}))
+          PY
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exercise native static transport under a Pages project subpath
+        run: |
+          mkdir -p smoke
+          ln -s "$PWD/site" smoke/mlb-pitch-tunneling
+          python -m http.server 8765 --bind 127.0.0.1 --directory smoke > /tmp/tunneling-http.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in 1 2 3 4 5; do
+            if curl -fsS http://127.0.0.1:8765/mlb-pitch-tunneling/assets/manifest.json >/dev/null; then break; fi
+            sleep 1
+          done
+          node <<'JS'
+          const assert=require('node:assert/strict'), fs=require('node:fs'), vm=require('node:vm');
+          global.location={href:'http://127.0.0.1:8765/mlb-pitch-tunneling/'};
+          vm.runInThisContext(fs.readFileSync('site/static_api.js','utf8')+'\nglobal.transport=StaticPitchAPI;');
+          (async()=>{
+            const t=global.transport,m=await t.loadManifest();
+            assert.equal((await t.api('pitchers',{season:'all'})).length,1130);
+            for(const y of [2025,2026]){
+              const f=m.files.filter(x=>x.season===y).sort((a,b)=>b.rows-a.rows)[0];
+              const q={season:String(y),pitcher:String(f.pitcher)};
+              const games=await t.api('games',q);
+              assert.equal(games.reduce((a,b)=>a+b.n,0),f.rows);
+              const pas=await t.api('pas',q);
+              assert.equal(pas.reduce((a,b)=>a+b.n,0),f.rows);
+              const pa=pas.find(x=>x.n>1); assert.ok(pa);
+              const pitches=await t.api('pitches',{...q,game:String(pa.game),pa:String(pa.pa),batter:String(pa.batter)});
+              assert.equal(pitches.length,pa.n);
+              const opts=await t.api('filter-options',q);
+              assert.ok(opts.ptype.length);
+              const arsenal=await t.api('arsenal',q); assert.ok(arsenal.length);
+            }
+            await t.gzipJSON('assets/leaderboards.json.gz',m.leaderboards.gzip_sha256);
+            console.log('PASS: native static adapter and project-subpath HTTP smoke checks');
+          })().catch(e=>{console.error(e);process.exit(1)});
+          JS
+      - name: Package Pages artifact only for explicitly selected public release
+        if: inputs.publish
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+          retention-days: 1
+  deploy:
+    if: inputs.publish
+    needs: validate
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy validated site
+        id: deployment
+        uses: actions/deploy-pages@v4
