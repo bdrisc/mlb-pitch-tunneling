@@ -1,0 +1,44 @@
+name: Research notebook checks
+on:
+  push:
+    branches: [main]
+    paths:
+      - '*.ipynb'
+      - '.github/workflows/research-notebooks.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  notebooks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements-phase7.txt
+      - name: Check code-only notebooks and execute default cells
+        run: |
+          python - <<'PY'
+          import ast, io, json, pathlib, tokenize
+          expected = {
+              '01_Pitch_Tunneling_Features.ipynb': ('Trajectory', 'reconstruct', 'build_pitch_index', 'optical', 'pack_pairs', 'build_features'),
+              '02_Pitch_Tunneling_Research.ipynb': ('audit_geometry', 'prepare', 'priors', 'study', 'run'),
+              '03_Pitch_Tunneling_Leaderboards.ipynb': ('leaderboard', 'reliability', 'audit_exports', 'metric_summary', 'encode_group', 'build')
+          }
+          import __main__
+          for path, names in expected.items():
+              n = json.loads(pathlib.Path(path).read_text())
+              assert n['nbformat'] == 4
+              assert len({c['id'] for c in n['cells']}) == len(n['cells'])
+              ns = vars(__main__)
+              for i,c in enumerate(n['cells']):
+                  assert c['cell_type'] == 'code' and not c['outputs'] and c['execution_count'] is None
+                  source = ''.join(c['source'])
+                  assert not any(t.type == tokenize.COMMENT for t in tokenize.generate_tokens(io.StringIO(source).readline)), (path, i)
+                  ast.parse(source)
+                  exec(compile(source, f'{path}:cell{i+1}', 'exec'), ns)
+              assert all(callable(ns[k]) for k in names)
+              print(f'PASS {path}: {len(n["cells"])} code cells, zero comments, zero markdown, default execution')
+          PY

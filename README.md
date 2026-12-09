@@ -40,6 +40,18 @@ Physical separation, angular separation from a fixed assumed eye, early-flight m
 
 See [Phase 7.2 methodology](PHASE7_2_README.md) and [shared summary schema](PHASE8A_README.md). Negative predictive findings are retained in the research documentation.
 
+## Research notebooks
+
+The notebooks consolidate the actual research and export implementations into three code-only notebooks for review. The original Python modules remain in place for the application and regression tests.
+
+| Notebook | Contents |
+| --- | --- |
+| [01 — Pitch Tunneling Features](01_Pitch_Tunneling_Features.ipynb) | Statcast indexing, trajectory reconstruction, adjacent pitch pairs, optical geometry and feature caching. |
+| [02 — Pitch Tunneling Research](02_Pitch_Tunneling_Research.ipynb) | Independent geometry audit, sensitivity, outcome definitions, temporal model fitting, holdout validation and research reports. |
+| [03 — Pitch Tunneling Leaderboards](03_Pitch_Tunneling_Leaderboards.ipynb) | Pitcher, arsenal and sequence aggregation, reliability, percentile summaries, export audits and static site generation. |
+
+Open from the repository root in Jupyter with the dependencies in `requirements-phase7.txt` and a compatible Jupyter kernel installed. The notebooks use existing source modules for shared dependencies; authorized source data is required for full execution. Data builds, model fits, audits and exports are opt-in through the configuration cells. Notebook-generated artifacts default to `data/notebook_runs/` to avoid altering the existing validated research exports. To reproduce the full research, enable feature generation in notebook 01 and research in notebook 02, then export in notebook 03. The notebooks contain no saved outputs, markdown cells or code comments; the methodology and validated historical counts are documented here and in the phase documentation. They do not publish anything or modify the deployed site.
+
 ## Architecture and validation
 
 ```text
