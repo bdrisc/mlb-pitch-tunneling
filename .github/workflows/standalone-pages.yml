@@ -30,6 +30,7 @@ jobs:
           def sha(b): return hashlib.sha256(b).hexdigest()
           assert zpath.stat().st_size == 209009116
           assert sha(zpath.read_bytes()) == '3be212d4f21a2da9a939190b52bbf0127388dc4858925d974267fb45d9ce857f'
+          print('PASS: frozen archive size and SHA-256', flush=True)
           fixed = {
               '.nojekyll': 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
               'assets/batter_names.json': 'a92afad94161e34fb1cb76f26ede5cea5763bbd1bbf101355c467d11b99cbd25',
@@ -54,8 +55,18 @@ jobs:
               prefix = roots[0]
               assert all(n.startswith(prefix) for n in names)
               entries = {n[len(prefix):]: n for n in names}
+              mismatches = []
               for name, digest in fixed.items():
-                  assert sha(z.read(entries[name])) == digest, name
+                  if name not in entries:
+                      mismatches.append(name)
+                      print('FAIL missing fixed asset:', name, flush=True)
+                      continue
+                  actual_digest = sha(z.read(entries[name]))
+                  ok = actual_digest == digest
+                  print(json.dumps({'asset':name,'expected':digest,'actual':actual_digest,'status':'PASS' if ok else 'FAIL'}), flush=True)
+                  if not ok:
+                      mismatches.append(name)
+              assert not mismatches, 'Fixed asset SHA-256 verification failed: ' + ', '.join(mismatches)
               m = json.loads(z.read(entries['assets/manifest.json']))
               s = json.loads(z.read(entries['assets/pitcher_tunneling_summary.json']))
               assert m['schema'] == 'tunneling-export-1' and m['status'] == 'PASS'
