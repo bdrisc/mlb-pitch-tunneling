@@ -67,7 +67,7 @@ See [Phase 8B build instructions](PHASE8B_README.md) for prerequisites and comma
 
 ## Releases and refreshes
 
-The [Pages workflow](.github/workflows/standalone-pages.yml) automates the authenticated download, integrity checks, runtime smoke tests, and deployment of the exact frozen December 2026 release. Changes to that workflow trigger validation only; publication is an explicit manual dispatch. A future season requires a new immutable, reviewed source export and updated release checksums/counts. Scheduled Statcast acquisition, automatic rebuilding of new-season packages and automatic promotion of refreshed data are not enabled by this workflow. Existing dashboard ingestion and controlled-release tooling are separate.
+The [Pages workflow](.github/workflows/standalone-pages.yml) automates the authenticated download, integrity checks, runtime smoke tests, and deployment of the exact frozen December 2026 release. Changes to the workflow or standalone HTML trigger validation. The December 2026 presentation-only update overlays a pinned, reviewed HTML shell after checking the frozen archive and verifying that the replay scripts are unchanged; the data assets remain untouched. That specific UI release can publish automatically; subsequent data publication requires explicit manual dispatch. A future season requires a new immutable, reviewed source export and updated release checksums/counts. Scheduled Statcast acquisition, automatic rebuilding of new-season packages and automatic promotion of refreshed data are not enabled by this workflow. Existing dashboard ingestion and controlled-release tooling are separate.
 
 ## Data attribution and publication
 

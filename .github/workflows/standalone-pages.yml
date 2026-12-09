@@ -2,7 +2,7 @@ name: Standalone tunneling Pages release
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/standalone-pages.yml']
+    paths: ['.github/workflows/standalone-pages.yml', 'phase8_static/index.html']
   workflow_dispatch:
     inputs:
       publish:
@@ -19,6 +19,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Download exact private release asset
         env:
           GH_TOKEN: ${{ secrets.TUNNELING_RELEASE_READ_TOKEN }}
@@ -115,6 +118,23 @@ jobs:
                   dest.write_bytes(z.read(entries[name]))
           print(json.dumps({'status':'PASS','shards':1741,'pitchers':1130,'pitches':sum(counts.values()),'pairs':sum(pairs.values()),'scope':'full frozen archive validation'}))
           PY
+      - name: Apply approved presentation-only overlay
+        run: |
+          test "$(git hash-object phase8_static/index.html)" = '67d5299d4744d825d6d3d48590192b04b763e082'
+          python - <<'PY'
+          import pathlib, re, hashlib
+          target = pathlib.Path('site/index.html')
+          source = pathlib.Path('phase8_static/index.html')
+          old = target.read_text(encoding='utf-8')
+          new = source.read_text(encoding='utf-8')
+          scripts = lambda x: re.findall(r'<script\b[^>]*>.*?</script\s*>', x, re.I | re.S)
+          assert scripts(old) == scripts(new), 'Replay scripts changed'
+          assert 'Phase 7.2' not in new and 'Metric definitions' not in new
+          assert 'class="leaderboardAction" href="leaderboards.html"' in new
+          assert 'id="pairs"' in new and 'id="stage"' in new
+          target.write_bytes(source.read_bytes())
+          print('PASS: approved UI-only overlay; original replay scripts unchanged; SHA-256:', hashlib.sha256(target.read_bytes()).hexdigest())
+          PY
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -154,14 +174,14 @@ jobs:
             console.log('PASS: native static adapter and project-subpath HTTP smoke checks');
           })().catch(e=>{console.error(e);process.exit(1)});
           JS
-      - name: Package Pages artifact only for explicitly selected public release
-        if: github.event_name == 'workflow_dispatch' && inputs.publish
+      - name: Package Pages artifact for manual publication or the approved UI-only release
+        if: (github.event_name == 'workflow_dispatch' && inputs.publish) || (github.event_name == 'push' && github.event.head_commit.message == 'Polish standalone UI and deploy approved frozen release')
         uses: actions/upload-pages-artifact@v3
         with:
           path: site
           retention-days: 1
   deploy:
-    if: github.event_name == 'workflow_dispatch' && inputs.publish
+    if: (github.event_name == 'workflow_dispatch' && inputs.publish) || (github.event_name == 'push' && github.event.head_commit.message == 'Polish standalone UI and deploy approved frozen release')
     needs: validate
     runs-on: ubuntu-latest
     permissions:
