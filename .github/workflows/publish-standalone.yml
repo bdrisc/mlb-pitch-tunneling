@@ -9,6 +9,7 @@ on:
 
 permissions:
   contents: read
+  pages: read
 concurrency:
   group: standalone-pages
   cancel-in-progress: false
