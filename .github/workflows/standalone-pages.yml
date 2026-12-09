@@ -1,5 +1,8 @@
 name: Standalone tunneling Pages release
 on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/standalone-pages.yml']
   workflow_dispatch:
     inputs:
       publish:
@@ -33,7 +36,7 @@ jobs:
           print('PASS: frozen archive size and SHA-256', flush=True)
           fixed = {
               '.nojekyll': 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
-              'assets/batter_names.json': 'a92afad94161e34fb1cb76f26ede5cea5763bbd1bbf101355c467d11b99cbd25',
+              'assets/batter_names.json': 'a92afad94161e34fb1cb76f26ede5cea2763bbd1bbf101355c467d11b99cbd25',
               'assets/leaderboard_report.json': '681e77a00d8001d237425d8b79dd501987c4962d557f298d9c28f0f3a617003c',
               'assets/leaderboards.json.gz': '526251ba070bfe9b1d525f908b62c95938d6113048ba94ab609991025f049441',
               'assets/manifest.json': '30ae7dd66778ecf12e877f0347622d238bf2d4b13dce24ace775e9b56eac73d8',
@@ -152,13 +155,13 @@ jobs:
           })().catch(e=>{console.error(e);process.exit(1)});
           JS
       - name: Package Pages artifact only for explicitly selected public release
-        if: inputs.publish
+        if: github.event_name == 'workflow_dispatch' && inputs.publish
         uses: actions/upload-pages-artifact@v3
         with:
           path: site
           retention-days: 1
   deploy:
-    if: inputs.publish
+    if: github.event_name == 'workflow_dispatch' && inputs.publish
     needs: validate
     runs-on: ubuntu-latest
     permissions:
