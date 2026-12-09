@@ -70,7 +70,6 @@ def optical(a,b,h):
         out['window_'+label]=1000*span
         with np.errstate(invalid='ignore',divide='ignore'):
             out['size_'+label]=np.degrees(2*np.abs(np.arcsin(BALL_RADIUS/np.linalg.norm(p-e,axis=1))-np.arcsin(BALL_RADIUS/np.linalg.norm(q-e,axis=1))))
-        # sensitivity only at reference 150ms; bounded 27 positions.
         if label=='150':
             from itertools import product
             vals=np.stack([ang(p,q,e+np.array(d)) for d in product((-.5,0,.5),repeat=3)])

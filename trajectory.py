@@ -33,7 +33,6 @@ class Trajectory:
     def first_ground_contact(self):
         # Check the descending crossing of the ball-center radius, not a simulated bounce.
         if self.at_elapsed(0)[2] <= BALL_RADIUS: return 0.0
-        # Constant acceleration: split interval at the vertical turning point, if any.
         bounds=[self.release_t,self.front_t]
         if self.az:
             turn=-self.vz/self.az

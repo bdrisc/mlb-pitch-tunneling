@@ -103,7 +103,6 @@ def audit(db,sample,games_per_season):
                 if m['profile'] and fine['profile']:
                     vals['early_mean_150'].append(m['profile']['mean']);vals['early_peak_150'].append(m['profile']['peak']);vals['mean_grid_error'].append(abs(m['profile']['mean']-fine['profile']['mean']));vals['peak_grid_error'].append(abs(m['profile']['peak']-fine['profile']['peak']));vals['eye_range_width_150'].append(m['eyeRange'][1]-m['eyeRange'][0]);vals['rate_150'].append(m['profile']['rate'])
             if i%2000==0:print(f'{year}: {i:,} adjacent pairs evaluated',flush=True)
-        # Matched cohort rank stability against 150 ms. Average ranks for ties.
         def ranks(xs):
             order=sorted(range(len(xs)),key=xs.__getitem__);out=[0.]*len(xs);i=0
             while i<len(xs):

@@ -54,7 +54,6 @@ def encode_group(c,y,p):
         r.update(replay_eligible=bool(eligible) and actual,flight_time_ms=flight,release_fit_residual_inches=residual)
         arr=[r[k] for k in FIELDS];assert dict(zip(FIELDS,arr))==r;rows.append(arr)
     b=compact({'schema':VERSION,'fields':FIELDS,'rows':rows});z=gzip.compress(b,compresslevel=6,mtime=0)
-    # Exact round trip including all original decimal strings; no quantization.
     decoded=json.loads(gzip.decompress(z));assert decoded['fields']==FIELDS and decoded['rows']==rows
     return b,z,len(rows),sum(r[-3] for r in rows)
 def run(db,cohort_path,out,mode='benchmark',sample=False):
@@ -73,7 +72,6 @@ def run(db,cohort_path,out,mode='benchmark',sample=False):
         selected=[r for r in inv if mode!='150' or r[1] in fallback]
         report={'schema':VERSION,'status':'PASS','mode':mode,'source_mode':audit['mode'],'source_audit_sha256':sha(raw.encode()),'source_rows':sum(n for _,_,n in inv)+null_n,'unassigned_pitcher_rows':null_n,'source_bytes':stat.st_size,'source_mtime_ns':stat.st_mtime_ns,'public100_blob_sha':cohort['blob_sha'],'public100_missing':sorted(missing),'fallback_150_ids':sorted(fallback),'populations':{},'files':[]}
         for label,data in [('all',inv),('150',[r for r in inv if r[1] in fallback])]:report['populations'][label]={'pitchers':len({p for _,p,_ in data}),'pitcher_seasons':len(data),'pitches':sum(n for _,_,n in data)}
-        # Workload-stratified per-season samples, separately inside/outside fallback cohort.
         strata=[];rng=random.Random(8026)
         for y in (2025,2026):
             for membership in (False,True):

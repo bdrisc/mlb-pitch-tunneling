@@ -103,7 +103,6 @@ def build(cache_root=DEFAULT_CACHE, db=ROOT/'data/pitches.sqlite', sample=None, 
 
 def flush(c,batch,sql,counts,conflicts):
     c.execute('DELETE FROM incoming');c.executemany(sql,batch)
-    # Detect conflicts within this batch and across previously indexed intervals.
     bad=c.execute('SELECT game,pa,pn FROM incoming GROUP BY game,pa,pn HAVING count(distinct core)>1 LIMIT 10').fetchall()
     bad2=c.execute('SELECT i.game,i.pa,i.pn FROM incoming i JOIN pitches p USING(game,pa,pn) WHERE i.core<>p.core LIMIT 10').fetchall()
     if bad or bad2: counts['conflicts']+=len(bad)+len(bad2);conflicts.extend((bad+bad2)[:10]);raise ValueError(f'Conflicting duplicate keys: {conflicts[:10]}')

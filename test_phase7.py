@@ -36,7 +36,6 @@ class ResearchTests(unittest.TestCase):
       db=p/'sample.sqlite';build_index(db=db,sample=f);before=hashlib.sha256(db.read_bytes()).hexdigest();cache=p/'cache';m=build(db,cache,64);self.assertTrue(m['complete']);self.assertEqual(m['counts']['actual_pairs'],173)
       m2=build(db,cache,64);self.assertEqual(m['chunks'],m2['chunks']);df,_=load(cache);self.assertEqual(len(df),173);joined,contact=contact_join(df,db,cache);self.assertEqual(contact['exact_key_match_count'],173);self.assertTrue((joined.launch_speed==95.5).all());self.assertEqual(contact_join(df,db,cache)[1]['unmatched'],0)
       report=run(SimpleNamespace(cache=cache,db=db,out=p/'out',contact=True,cap=100,iterations=2));self.assertEqual(report['scope'],'PILOT');self.assertEqual(report['status'],'PARTIAL');self.assertIn('run_value',report['outcomes']);self.assertEqual(hashlib.sha256(db.read_bytes()).hexdigest(),before);self.assertTrue((p/'out'/'leaderboards.json').exists());self.assertEqual(report['contact']['exact_key_match_count'],173)
-      # Detect damaged chunk rather than trusting filename.
       chunk=next(cache.glob('2025-*.csv.gz'));chunk.write_bytes(chunk.read_bytes()+b'x');with_error=False
       try:load(cache)
       except AssertionError:with_error=True

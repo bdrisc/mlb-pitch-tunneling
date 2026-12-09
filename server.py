@@ -41,7 +41,6 @@ def query(c,path,q,batter_names=None):
         a=json.loads(c.execute("SELECT value FROM metadata WHERE key='audit'").fetchone()[0]);return {k:a[k] for k in ['schema','mode','status','seasons','baseline_override']}
     if path=='/api/pitchers':
         w,v=args_for(q,False,False)
-        # Aggregate using the small covering index, then read one name per pitcher.
         season=q.get('season','all'); extra=' AND p.season=?' if season!='all' else ''
         return [dict(r) for r in c.execute(f'''WITH ids AS (SELECT pitcher id,count(*) n FROM pitches INDEXED BY idx_pitcher WHERE {w} AND pitcher IS NOT NULL GROUP BY pitcher) SELECT id,(SELECT p.name FROM pitches p INDEXED BY idx_pitcher_all WHERE p.pitcher=ids.id{extra} ORDER BY p.season DESC,p.game DESC,p.pa DESC,p.pn DESC LIMIT 1) name,n FROM ids ORDER BY name,id''',v+([int(season)] if extra else []))]
     if path=='/api/games':
@@ -50,7 +49,6 @@ def query(c,path,q,batter_names=None):
         w,v=args_for(q,True,False);return {col:[r[0] for r in c.execute(f'SELECT DISTINCT {col} FROM pitches WHERE {w} AND {col} IS NOT NULL AND {col}<>\'\' ORDER BY {col}',v)] for col in ('ptype','hand','count','batter')}
     if path=='/api/pas':
         base,bv=args_for(q,True,False);condition,cv=args_for({**q,'season':'all','game':'all'},False,True)
-        # Single bounded pitcher scan; qualify groups without dropping their other pitches.
         return [enrich(dict(r)) for r in c.execute(f'''SELECT game,pa,batter,max(date) date,max(home) home,max(away) away,count(*) n,sum(eligible) eligible FROM pitches WHERE {base} GROUP BY game,pa,batter HAVING max(CASE WHEN {condition} THEN 1 ELSE 0 END)=1 ORDER BY date DESC,game DESC,pa''',bv+cv)]
     if path=='/api/pitches':
         w,v=args_for(q,True,False);pa=int(q['pa']);batter=None if q['batter']=='null' else int(q['batter']);rows=c.execute(f'SELECT * FROM pitches WHERE {w} AND pa=? AND batter IS ? ORDER BY pn',v+[pa,batter]).fetchall()

@@ -69,7 +69,6 @@ def design(df,cols,train):
     arrays=[];categorical=[]
     for col in cols:
         if col in CATS:
-            # Rare training categories and unknown holdout categories are explicit unknown (0).
             counts=df.loc[train,col].value_counts();levels=counts[counts>=10].index[:250];mapping={v:i+1 for i,v in enumerate(levels)};arrays.append(df[col].map(mapping).fillna(0).to_numpy(np.float32));categorical.append(True)
         else:arrays.append(pd.to_numeric(df[col],errors='coerce').to_numpy(np.float32));categorical.append(False)
     return np.column_stack(arrays),categorical
@@ -82,7 +81,6 @@ def scores(y,p,continuous=False):
     return {'n':len(y),'event_rate':float(np.mean(y)),'logloss':float(loss(y,p).mean()),'brier':float(np.mean((y-p)**2)),'auc':float(roc_auc_score(y,p)) if len(np.unique(y))>1 else None,'mean_prediction':float(np.mean(p))}
 
 def delta(y,base,p,games,continuous=False):
-    # Resample entire games, keeping paired losses on identical rows.
     first=(y-p)**2-(y-base)**2 if continuous else loss(y,p)-loss(y,base);second=np.abs(y-p)-np.abs(y-base) if continuous else (y-p)**2-(y-base)**2
     d=pd.DataFrame({'game':games,'diff':first,'brier':second});a=d.groupby('game').agg({'diff':['sum','count'],'brier':'sum'}).to_numpy();rng=np.random.default_rng(707);v=[];b=[]
     for _ in range(400):
@@ -96,7 +94,6 @@ def study(df,target,cap,iterations):
     sub=priors(sub,train,target);idx=np.flatnonzero(train)
     if len(idx)>cap:idx=np.sort(np.random.default_rng(707).choice(idx,cap,replace=False))
     specs={'fundamentals':BASE,'previous_pitch':BASE+PREV,'traditional':BASE+PREV+TRAD,'advanced':BASE+PREV+TRAD+ADV}
-    # Compare definitions with same baseline and one angle only, exclusively on 2025 development.
     if target=='whiff':specs.update({'candidate_'+str(k):BASE+PREV+TRAD+['angle_'+str(k)] for k in (*TIMES,'distance')})
     preds={};models={};res={}
     with threadpool_limits(limits=4):
@@ -122,7 +119,6 @@ def leaderboard(df):
     for level,keys in [('pitcher',['season','pitcher']),('arsenal',['season','pitcher','type']),('sequence',['season','pitcher','prev_type','type']),('league_sequence',['season','prev_type','type'])]:
         print('Aggregate '+level,flush=True);group=df.groupby(keys,dropna=False,sort=False);g=group[measures].agg(['mean','count']);g.columns=['_'.join(c) for c in g.columns];g['pairs']=group.size();g['name']=group['name'].first() if 'pitcher' in keys else 'League';g['ground_pairs']=group.ground.sum(min_count=1);g['tracked_pairs']=group.tracked.sum();g['unusual_pairs']=group.unusual.sum(min_count=1);g=g.reset_index();g['level']=level;g['qualifies']=g.angle_150_count>=(100 if level=='pitcher' else 30);g['coverage']=g.angle_150_count/g.pairs
         rows.extend(g.to_dict('records'))
-    # Percentile among qualified pitcher-season or same ordered pitch-type sequence; lower angular gap better.
     r=pd.DataFrame(rows);r['angle_percentile']=np.nan
     for level,keys in [('pitcher',['season']),('arsenal',['season','type']),('sequence',['season','prev_type','type'])]:
         q=(r.level==level)&r.qualifies;r.loc[q,'angle_percentile']=r.loc[q].groupby(keys)['angle_150_mean'].rank(ascending=False,pct=True)*100
@@ -130,7 +126,6 @@ def leaderboard(df):
 
 def reliability(df):
     fields=['angle_150','angle_distance','mean_150','xz_distance'];out={}
-    # Deterministic split by game ID hash, not by individual pitches.
     tmp=df[['season','pitcher','game']+fields].copy();tmp['half']=((tmp.game.astype('int64')*2654435761)%4294967296)>=2147483648
     for f in fields:
         a=tmp.groupby(['season','pitcher','half'])[f].agg(['mean','count']).unstack('half');years={}
@@ -165,7 +160,6 @@ def run(args):
             targets[t]=study(df,t,args.cap,args.iterations);atomic_json(checkpoint,clean({'signature':signature,'targets':targets}))
         else:print(f'{t}: reusing completed model study',flush=True)
     r=leaderboard(df);out=args.out;out.mkdir(parents=True,exist_ok=True);r.to_csv(out/'leaderboards.csv',index=False);atomic_json(out/'leaderboards.json',clean(r.to_dict('records')))
-    # Deliberately no arbitrary composite or claim of causal recognition.
     report=clean({'status':'PASS' if all(v['status']=='PASS' for v in targets.values()) and contact['status']!='PARTIAL' else 'PARTIAL','scope':scope,'feature_provenance':m['provenance'],'source_counts':m['counts'],'season_pitches':m['season_pitches'],'counts':counts,'distributions':dist,'ground_cohorts':ground,'ground_by_current_pitch_type':{str(y):{str(t):{'pairs':len(h),'ground_pairs':int((h.ground==1).sum()),'distance_valid_ground':int(h.loc[h.ground==1,'angle_distance'].notna().sum()),'ground_swstr_n':int(h.loc[h.ground==1,'swstr'].notna().sum()),'ground_swstr_rate':h.loc[h.ground==1,'swstr'].mean()} for t,h in g.groupby('type')} for y,g in df.groupby('season')},'reliability':reliability(df),'contact':{**contact,'field_coverage':{k:int(df[k].notna().sum()) for k in CONTACT if k in df}},'outcomes':targets,'definitions':{'whiff':'Swinging strike / non-bunt swing','chase':'Non-bunt swing / recognized take or swing outside center-based recorded rectangular zone at front plane','swstr':'Swinging strike / recognized non-bunt pitch','hardhit':'EV >=95 mph / tracked in-play ball','contact_xwoba':'Raw estimated_woba_using_speedangle among in-play pitches with value','run_value':'Raw delta_run_exp on recognized non-bunt pitches; no sign transformation','common':'All seven angular definitions, advanced reference metrics and traditional geometry available; ordinary 250–700ms flight; valid zone','split':'2025 before July 15 fit; July 15 onward development; 2026 held out; no refit or selection on holdout','priors':'Earlier-date fit cohort outcomes, 50 pseudo observations (0.25 binary, 0.3 contact xwOBA, 0.0 run value); frozen fit history for development/holdout','leaderboards':'Descriptive raw means on ordinary 250–700ms fitted flights; all actual-pair denominators retained; qualified 100 valid 150ms pairs pitcher or 30 arsenal type or ordered sequence; percentiles within season / pitch type / ordered pitch types; not adjusted deception score','composite':'Not created; outcome predictive gain alone does not establish perception or justify a composite'},'fit_cap':args.cap,'iterations':args.iterations,'elapsed_seconds':round(time.monotonic()-start,2)})
     atomic_json(out/'phase7_research_report.json',report);print(f'{report["status"]}: {out / "phase7_research_report.json"}',flush=True);return report
 
