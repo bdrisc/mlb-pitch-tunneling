@@ -67,15 +67,7 @@ The [successful production workflow](https://github.com/bdrisc/mlb-pitch-tunneli
 
 Release archive SHA-256: `3be212d4f21a2da9a939190b52bbf0127388dc4858925d974267fb45d9ce857f`.
 
-## Local use
-
-Python 3.10+ and a modern browser. Supply your own authorized Statcast cache or reuse your existing validated `data/pitches.sqlite` and `data/phase7/full/` research results. The original SQLite schema and Phase 7.2 engine are unchanged. Cloning this repository does not require moving or rebuilding an existing database.
-
-- `START_PHASE7_2.cmd`: launch the original local explorer.
-- `RUN_PHASE8B_BUILD.cmd`: build a separate static candidate.
-- `START_PHASE8B_PREVIEW.cmd`: preview the candidate on localhost.
-
-See [Phase 8B build instructions](PHASE8B_README.md) for prerequisites and commands. For a new local index, see `python build_index.py --help`. Research scripts require the optional dependencies in `requirements-phase7.txt`. Fixture tests require a separately supplied authorized `sample.csv`; the original development fixture is not distributed here.
+The original local explorer retains its SQLite schema and Phase 7.2 engine. Research scripts require the optional dependencies in `requirements-phase7.txt`; fixture tests require a separately supplied authorized `sample.csv`. The original development fixture is not distributed here.
 
 ## Releases and refreshes
 
